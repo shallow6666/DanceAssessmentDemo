@@ -1,0 +1,62 @@
+{
+  "baseDir": "source/demo_static",
+  "expert": [
+    {
+      "label": "专家示例视频（video2）",
+      "filename": "video2.mp4",
+      "path": "source/demo_static/expert/video2.mp4",
+      "thumbnail": "source/demo_static/expert/video2_thumb.jpg",
+      "description": "标准示范动作演示",
+      "skeleton_path": "source/demo_static/bone_expert/video2_bone.mp4"
+    }
+  ],
+  "learner": [
+    {
+      "label": "学习者示例（单人）",
+      "filename": "video16.mp4",
+      "path": "source/demo_static/learner/video16.mp4",
+      "thumbnail": "source/demo_static/learner/video16_thumb.jpg",
+      "num_learners": 1,
+      "description": "包含 1 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video16_bone.mp4"
+    },
+    {
+      "label": "学习者示例（三人）",
+      "filename": "video44.mp4",
+      "path": "source/demo_static/learner/video44.mp4",
+      "thumbnail": "source/demo_static/learner/video44_thumb.jpg",
+      "num_learners": 3,
+      "description": "包含 3 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video44_bone.mp4"
+    },
+    {
+      "label": "学习者示例（双人）",
+      "filename": "video48.mp4",
+      "path": "source/demo_static/learner/video48.mp4",
+      "thumbnail": "source/demo_static/learner/video48_thumb.jpg",
+      "num_learners": 2,
+      "description": "包含 2 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video48_bone.mp4"
+    }
+  ],
+  "overlay": [
+    {
+      "label": "video16 叠加示例",
+      "filename": "video16_aqa.mp4",
+      "source_video": "video16.mp4",
+      "path": "source/demo_static/overlay/video16_aqa.mp4"
+    },
+    {
+      "label": "video44 叠加示例",
+      "filename": "video44_aqa.mp4",
+      "source_video": "video44.mp4",
+      "path": "source/demo_static/overlay/video44_aqa.mp4"
+    },
+    {
+      "label": "video48 叠加示例",
+      "filename": "video48_aqa.mp4",
+      "source_video": "video48.mp4",
+      "path": "source/demo_static/overlay/video48_aqa.mp4"
+    }
+  ]
+}

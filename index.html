@@ -1,0 +1,673 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>舞蹈动作评估系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome 图标库 - 多个CDN源确保加载成功 -->
+  <link href="https://lf26-cdn-tos.bytecdntp.com/cdn/expire-1-M/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://lf26-cdn-tos.bytecdntp.com/cdn/expire-1-M/Chart.js/3.7.1/chart.min.js"></script>
+  <!-- Fallback: 如果CDN加载失败，使用本地简化版图表库 -->
+  <script src="simple-charts.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#165DFF',
+            secondary: '#36BFFA',
+            accent: '#7B61FF',
+            neon: '#00F0FF',
+            magenta: '#FF00C8',
+            lime: '#39FF14',
+            success: '#00B42A',
+            warning: '#FF7D00',
+            danger: '#F53F3F',
+            dark: '#1D2129',
+            light: '#F2F3F5'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 6s ease-in-out infinite',
+            'glow': 'glow 2s ease-in-out infinite alternate',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' },
+            },
+            glow: {
+              '0%': { boxShadow: '0 0 5px rgba(54, 191, 250, 0.5)' },
+              '100%': { boxShadow: '0 0 20px rgba(123, 97, 255, 0.8)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto { content-visibility: auto; }
+      .text-shadow { text-shadow: 0 2px 10px rgba(22, 93, 255, 0.2); }
+      .text-shadow-neon { text-shadow: 0 0 10px rgba(0, 240, 255, 0.7), 0 0 20px rgba(0, 240, 255, 0.4); }
+      .bg-gradient-tech { background: linear-gradient(135deg, #f0f7ff 0%, #e6f0ff 100%); }
+      .card-hover { transition: all 0.3s ease; }
+      .card-hover:hover { transform: translateY(-5px); box-shadow: 0 12px 20px rgba(22, 93, 255, 0.15); }
+      .upload-hover { transition: all 0.3s ease; }
+      .upload-hover:hover { border-color: #165DFF; background-color: rgba(22, 93, 255, 0.05); }
+      .glow-effect { box-shadow: 0 0 15px rgba(54, 191, 250, 0.5); }
+      .grid-pattern { background-image: linear-gradient(rgba(22,93,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(22,93,255,.05) 1px, transparent 1px); background-size: 20px 20px; }
+      .progress-bar { transition: width 0.3s ease; }
+    }
+
+    /* Learner tabs styles */
+    #learnerTabs::-webkit-scrollbar {
+      height: 4px;
+    }
+    #learnerTabs::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #learnerTabs::-webkit-scrollbar-thumb {
+      background: rgba(22, 93, 255, 0.3);
+      border-radius: 2px;
+    }
+
+    .learner-tab {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.625rem 1rem;
+      border-radius: 0.5rem;
+      border: 2px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      font-size: 0.875rem;
+      color: #4B5563;
+    }
+
+    .learner-tab:hover {
+      background: rgba(22, 93, 255, 0.05);
+      border-color: rgba(22, 93, 255, 0.2);
+    }
+
+    .learner-tab.active {
+      background: linear-gradient(135deg, #165DFF 0%, #36BFFA 100%);
+      color: white;
+      font-weight: 600;
+      border-color: #165DFF;
+      box-shadow: 0 2px 8px rgba(22, 93, 255, 0.3);
+    }
+
+    .learner-tab.active .tab-icon {
+      filter: brightness(1.2);
+    }
+
+    .learner-tab .tab-score {
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
+    .learner-tab.active .tab-score {
+      color: white;
+    }
+
+    /* Score color badges */
+    .score-badge-excellent { background: #00B42A; color: white; }
+    .score-badge-good { background: #FF7D00; color: white; }
+    .score-badge-poor { background: #F53F3F; color: white; }
+
+    .learner-tab .score-badge {
+      padding: 0.125rem 0.5rem;
+      border-radius: 0.375rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .learner-tab.active .score-badge {
+      background: rgba(255, 255, 255, 0.25);
+      color: white;
+    }
+  </style>
+</head>
+<body class="bg-gradient-tech min-h-screen font-sans text-dark grid-pattern relative overflow-x-hidden">
+  <!-- Background animations -->
+  <div class="fixed top-1/4 left-10 w-64 h-64 rounded-full bg-neon/10 blur-3xl animate-float"></div>
+  <div class="fixed bottom-1/3 right-10 w-80 h-80 rounded-full bg-accent/10 blur-3xl animate-float" style="animation-delay:1s"></div>
+  <div class="fixed top-1/2 right-1/4 w-40 h-40 rounded-full bg-magenta/5 blur-2xl animate-float" style="animation-delay:2s"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md shadow-sm transition-all duration-300">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-primary via-secondary to-accent flex items-center justify-center animate-pulse-slow">
+          <i class="fa fa-line-chart text-white text-xl"></i>
+        </div>
+        <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">舞蹈动作评估系统</h1>
+      </div>
+      <nav class="hidden md:flex items-center space-x-8">
+        <a href="#upload" class="text-dark/80 hover:text-primary transition-colors relative group"><i class="fa fa-upload mr-1"></i> 上传分析<span class="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary to-accent transition-all duration-300 group-hover:w-full"></span></a>
+        <a href="#" class="text-dark/80 hover:text-primary transition-colors relative group"><i class="fa fa-life-ring mr-1"></i> 帮助中心<span class="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary to-accent transition-all duration-300 group-hover:w-full"></span></a>
+      </nav>
+      <div class="flex items-center space-x-4">
+        <button class="hidden md:block px-4 py-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors"><i class="fa fa-question-circle mr-1"></i> 帮助</button>
+        <button id="languageToggle" class="px-3 py-2 rounded-full bg-dark/5 text-dark hover:bg-primary/10 transition-colors flex items-center">
+          <i class="fa fa-globe mr-2"></i>
+          <span id="languageToggleLabel">中文 / EN</span>
+        </button>
+        <button class="md:hidden text-dark text-xl hover:text-primary transition-colors"><i class="fa fa-bars"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-8 relative">
+    <!-- Title Section -->
+    <div class="text-center mb-12 relative">
+      <div class="inline-flex items-center justify-center mb-3">
+        <i class="fa fa-star text-warning text-2xl animate-pulse-slow mr-2"></i>
+        <i class="fa fa-graduation-cap text-primary text-3xl"></i>
+        <i class="fa fa-star text-warning text-2xl animate-pulse-slow ml-2"></i>
+      </div>
+      <h2 class="text-[clamp(1.8rem,4vw,2.8rem)] font-bold mb-4 text-shadow">
+        <span class="bg-clip-text text-transparent bg-gradient-to-r from-primary via-secondary to-accent">多学习者舞蹈动作质量</span> 智能评估平台
+      </h2>
+      <p class="text-lg text-dark/70 max-w-3xl mx-auto">
+        <i class="fa fa-check-circle text-success mr-1"></i>
+        基于时空图神经网络(ST-GCN)与最优优先模式分配(OSPA)的专业舞蹈教学评估系统。上传专家与学习者视频,自动提取3D骨骼点并进行动作质量分析。
+      </p>
+      <div class="absolute left-10 top-10 w-16 h-16 rounded-full bg-neon/20 blur-xl animate-pulse-slow"></div>
+      <div class="absolute right-10 top-20 w-24 h-24 rounded-full bg-magenta/10 blur-xl animate-pulse-slow" style="animation-delay:1s"></div>
+    </div>
+
+    <!-- 目标追踪与图像分析简介 -->
+    <section id="intro-tracking" class="mb-16 relative">
+      <div class="flex items-center mb-8">
+        <div class="w-10 h-1 bg-gradient-to-r from-primary to-secondary rounded-full mr-3"></div>
+        <h3 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">系统介绍</h3>
+      </div>
+      <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-primary/10">
+        <div class="absolute -right-20 -top-20 w-64 h-64 rounded-full bg-primary/5"></div>
+        <div class="absolute left-10 bottom-10 w-32 h-32 rounded-full bg-secondary/5"></div>
+        <div class="absolute top-1/3 left-1/4 w-16 h-16 rounded-full bg-neon/10 blur-xl"></div>
+        <p class="mb-4 text-dark/70"><i class="fa fa-info-circle text-primary mr-2"></i>本系统通过先进的3D姿态估计与时空分析技术,为舞蹈教学提供客观、精准的动作质量评估。</p>
+        <ul class="list-disc pl-5 text-sm text-dark/70 space-y-1">
+          <li><i class="fa fa-cube text-primary mr-1"></i>核心技术:RTMW3D、133关键点全身3D姿态识别</li>
+          <li><i class="fa fa-sitemap text-accent mr-1"></i>时空图卷积:时空图神经网络特征提取与理解</li>
+          <li><i class="fa fa-bullseye text-success mr-1"></i>OSPA:基于最优子模式分配的最佳匹配与量化评分</li>
+          <li><i class="fa fa-arrows-h text-secondary mr-1"></i>DTW:动态时间规整对齐实时序列数据</li>
+        </ul>
+        <p class="mt-4 text-dark/70"><i class="fa fa-flask text-warning mr-2"></i>下方评估流程用于模拟展示基于标准动作序列的评分结果与简单评分可视化。</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+          <div class="bg-light rounded-xl p-4 border border-primary/10">
+            <h5 class="font-medium mb-2 flex items-center"><i class="fa fa-sitemap text-primary mr-2"></i> 核心技术</h5>
+            <ul class="text-sm text-dark/70 space-y-1 list-disc pl-5">
+              <li>RTMW3D: 133关键点全身3D姿态识别</li>
+              <li>ST-GCN: 时空图卷积特征提取与理解</li>
+              <li>OSPA: 基于最优子模式分配的最佳匹配与量化评分</li>
+              <li>DTW: 动态时间规整对齐实时序列</li>
+            </ul>
+          </div>
+          <div class="bg-light rounded-xl p-4 border border-accent/10">
+            <h5 class="font-medium mb-2 flex items-center"><i class="fa fa-exclamation-triangle text-accent mr-2"></i> 评估流程</h5>
+            <ul class="text-sm text-dark/70 space-y-1 list-disc pl-5">
+              <li>视频上传 → 人物检测与追踪</li>
+              <li>骨骼点提取 → 多态点标准化</li>
+              <li>特征理解 → 相态四配</li>
+              <li>DTW对齐 → 评分计算 → 分评</li>
+            </ul>
+          </div>
+          <div class="bg-light rounded-xl p-4 border border-secondary/10">
+            <h5 class="font-medium mb-2 flex items-center"><i class="fa fa-cubes text-secondary mr-2"></i> 输出结果</h5>
+            <ul class="text-sm text-dark/70 space-y-1 list-disc pl-5">
+              <li>整体评分 (0-100分)</li>
+              <li>身体部位误差分析</li>
+              <li>时间同步质量曲线</li>
+              <li>可解释性反馈建议</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upload Section -->
+    <section id="upload" class="mb-16">
+      <div class="flex items-center mb-8">
+        <div class="w-10 h-1 bg-gradient-to-r from-primary to-accent rounded-full mr-3"></div>
+        <h3 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent">视频上传</h3>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Expert Video Upload -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-accent/10">
+          <div class="absolute -left-16 -bottom-16 w-48 h-48 rounded-full bg-accent/5 pointer-events-none"></div>
+          <h4 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-film text-accent mr-2"></i> 参考视频（专家模板）
+          </h4>
+
+          <div class="flex flex-col gap-5" id="expertUploadZone">
+            <div id="expertPickerTrigger" class="border-2 border-dashed border-dark/15 rounded-2xl p-4 cursor-pointer hover:border-accent/40 hover:bg-accent/5 transition-all">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-dark">专家示例库</p>
+                  <p id="expertSelectedName" class="text-xs text-dark/40 mt-0.5">尚未选择视频</p>
+                </div>
+                <span class="text-xs px-3 py-1 rounded-full bg-accent/10 text-accent flex items-center gap-1">
+                  <i class="fa fa-folder-open"></i> 选择视频
+                </span>
+              </div>
+              <div class="mt-4 space-y-3">
+                <div id="expertPlaceholder" class="flex flex-col items-center justify-center h-40 bg-dark/5 rounded-xl text-dark/40 border border-dashed border-dark/15">
+                  <div class="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center mb-3">
+                    <i class="fa fa-play text-accent text-2xl"></i>
+                  </div>
+                  <p class="text-sm text-dark/60">选择后将在此处展示预览</p>
+                  <p class="text-xs text-dark/40 mt-1">可随时切换不同示例</p>
+                </div>
+                <div id="expertPreview" class="hidden">
+                  <div class="flex justify-between items-center mb-2">
+                    <h5 id="expertFileName" class="font-medium text-sm truncate flex-1"></h5>
+                    <button type="button" class="text-dark/60 hover:text-dark text-sm ml-2" onclick="event.stopPropagation(); clearExpertFile()">
+                      <i class="fa fa-times"></i> 重置
+                    </button>
+                  </div>
+                  <video id="expertVideoPreview" class="w-full h-48 bg-dark/5 rounded-xl object-cover" controls></video>
+                </div>
+              </div>
+              <p class="text-xs text-dark/45 mt-3">点击此区域打开内置专家视频库，选择后将在上方展示预览。</p>
+            </div>
+            <div class="text-center">
+              <label class="inline-flex items-center justify-center px-4 py-2 rounded-full bg-accent/10 text-accent text-xs cursor-pointer hover:bg-accent/20 transition-colors">
+                <i class="fa fa-file-code-o mr-2"></i> 上传专家骨骼 JSON
+                <input type="file" accept=".json" class="hidden" id="expertJsonInput">
+              </label>
+              <div id="expertJsonPreview" class="bg-dark/5 p-3 rounded text-xs mt-3 hidden">
+                <i class="fa fa-file-text-o text-lg mr-2"></i>
+                <span id="expertJsonFileName">尚未选择 JSON 文件</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between">
+            <div id="expertStatus" class="text-xs text-dark/50">未上传</div>
+            <button id="expertExtractBtn" class="px-3 py-1.5 bg-accent/10 text-accent rounded text-xs hover:bg-accent/20 transition-colors hidden">
+              <i class="fa fa-magic mr-1"></i> 提取特征
+            </button>
+          </div>
+        </div>
+
+        <!-- Learner Video Upload -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-secondary/10">
+          <div class="absolute -right-16 -bottom-16 w-48 h-48 rounded-full bg-secondary/5 pointer-events-none"></div>
+          <h4 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-video-camera text-secondary mr-2"></i> 待分析视频（学习者）
+          </h4>
+
+          <div class="flex flex-col gap-5" id="learnerUploadZone">
+            <div id="learnerPickerTrigger" class="border-2 border-dashed border-dark/15 rounded-2xl p-4 cursor-pointer hover:border-secondary/40 hover:bg-secondary/5 transition-all">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-dark">学习者示例库</p>
+                  <p id="learnerSelectedName" class="text-xs text-dark/40 mt-0.5">尚未选择视频</p>
+                </div>
+                <span class="text-xs px-3 py-1 rounded-full bg-secondary/10 text-secondary flex items-center gap-1">
+                  <i class="fa fa-folder-open"></i> 选择视频
+                </span>
+              </div>
+              <div class="mt-4 space-y-3">
+                <div id="learnerPlaceholder" class="flex flex-col items-center justify-center h-40 bg-dark/5 rounded-xl text-dark/40 border border-dashed border-dark/15">
+                  <div class="w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center mb-3">
+                    <i class="fa fa-play text-secondary text-2xl"></i>
+                  </div>
+                  <p class="text-sm text-dark/60">选择后将在此处展示预览</p>
+                  <p class="text-xs text-dark/40 mt-1">可随时切换不同示例</p>
+                </div>
+                <div id="learnerPreview" class="hidden">
+                  <div class="flex justify-between items-center mb-2">
+                    <h5 id="learnerFileName" class="font-medium text-sm truncate flex-1"></h5>
+                    <button type="button" class="text-dark/60 hover:text-dark text-sm ml-2" onclick="event.stopPropagation(); clearLearnerFile()">
+                      <i class="fa fa-times"></i> 重置
+                    </button>
+                  </div>
+                  <video id="learnerVideoPreview" class="w-full h-48 bg-dark/5 rounded-xl object-cover" controls></video>
+                </div>
+              </div>
+              <p class="text-xs text-dark/45 mt-3">点击此区域打开内置学习者视频库，选择后将在上方展示预览。</p>
+            </div>
+            <div class="text-center">
+              <label class="inline-flex items中心 justify-center px-4 py-2 rounded-full bg-secondary/10 text-secondary text-xs cursor-pointer hover:bg-secondary/20 transition-colors">
+                <i class="fa fa-file-code-o mr-2"></i> 上传学习者骨骼 JSON
+                <input type="file" accept=".json" class="hidden" id="learnerJsonInput">
+              </label>
+              <div id="learnerJsonPreview" class="bg-dark/5 p-3 rounded text-xs mt-3 hidden">
+                <i class="fa fa-file-text-o text-lg mr-2"></i>
+                <span id="learnerJsonFileName">尚未选择 JSON 文件</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between">
+            <div id="learnerStatus" class="text-xs text-dark/50">未上传</div>
+            <button id="learnerExtractBtn" class="px-3 py-1.5 bg-secondary/10 text-secondary rounded text-xs hover:bg-secondary/20 transition-colors hidden">
+              <i class="fa fa-magic mr-1"></i> 提取特征
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->      <!-- Progress Bar -->
+      <div id="progressSection" class="mt-6 bg-white rounded-2xl shadow-lg p-6 hidden">
+        <div class="flex items-center justify-between mb-2">
+          <h5 class="font-medium"><i class="fa fa-spinner fa-spin mr-2"></i> <span id="progressTitle">处理中...</span></h5>
+          <span id="progressPercent" class="text-sm text-dark/60">0%</span>
+        </div>
+        <div class="w-full bg-dark/10 rounded-full h-2 overflow-hidden">
+          <div id="progressBar" class="progress-bar bg-gradient-to-r from-primary to-accent h-full rounded-full" style="width: 0%"></div>
+        </div>
+        <p id="progressMessage" class="text-xs text-dark/50 mt-2">准备中...</p>
+      </div>
+
+      <!-- Skeleton Visualization Videos -->
+      <div id="skeletonVideoSection" class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 hidden">
+        <!-- Expert Skeleton Video -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-accent/10">
+          <h4 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-user-circle text-accent mr-2"></i> 专家视频 - 骨骼点可视化
+          </h4>
+          <div class="relative bg-dark/5 rounded-xl overflow-hidden" style="height: 400px;">
+            <video id="expertSkeletonVideo" class="absolute inset-0 w-full h-full hidden" controls style="object-fit: contain; background-color: #000;">
+              <source src="" type="video/mp4">
+              您的浏览器不支持视频播放。
+            </video>
+            <div id="expertSkeletonPlaceholder" class="absolute inset-0 flex items-center justify-center text-dark/40 bg-dark/5">
+              <div class="text-center">
+                <i class="fa fa-video-camera text-4xl mb-2"></i>
+                <p class="text-sm">等待骨骼点提取...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Learner Skeleton Video -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-secondary/10">
+          <h4 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-users text-secondary mr-2"></i> 学习者视频 - 骨骼点可视化
+          </h4>
+          <div class="relative bg-dark/5 rounded-xl overflow-hidden" style="height: 400px;">
+            <video id="learnerSkeletonVideo" class="absolute inset-0 w-full h-full hidden" controls style="object-fit: contain; background-color: #000;">
+              <source src="" type="video/mp4">
+              您的浏览器不支持视频播放。
+            </video>
+            <div id="learnerSkeletonPlaceholder" class="absolute inset-0 flex items-center justify-center text-dark/40 bg-dark/5">
+              <div class="text-center">
+                <i class="fa fa-video-camera text-4xl mb-2"></i>
+                <p class="text-sm">等待骨骼点提取...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Analysis Button -->
+      <div class="mt-6 flex justify-center">
+        <button id="startAssessmentBtn" class="px-8 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-full hover:opacity-90 transition-all shadow-md hover:shadow-lg flex items-center disabled:opacity-50 disabled:cursor-not-allowed" disabled onclick="startAssessment()">
+          <i class="fa fa-play-circle mr-2 text-lg"></i> 开始分析
+        </button>
+      </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="results" class="mb-16 hidden">
+      <div class="flex items-center mb-8">
+        <div class="w-10 h-1 bg-gradient-to-r from-success to-neon rounded-full mr-3"></div>
+        <h3 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-success to-neon">分析结果</h3>
+      </div>
+
+      <!-- Learner Tabs (多学习者时显示) -->
+      <div id="learnerTabsContainer" class="mb-6 hidden">
+        <div class="bg-white rounded-xl shadow-md p-2 border border-primary/10">
+          <div class="flex items-center gap-2 overflow-x-auto" id="learnerTabs" style="scroll-behavior: smooth;">
+            <!-- Tabs will be dynamically generated -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Overall Score Card -->
+      <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 mb-6 relative overflow-hidden card-hover border border-success/10">
+        <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-success/5"></div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-success to-neon flex items-center justify-center mx-auto mb-2">
+              <i class="fa fa-trophy text-white text-xl"></i>
+            </div>
+            <div class="text-5xl font-bold mb-2">
+              <span id="overallScore" class="bg-clip-text text-transparent bg-gradient-to-r from-success to-neon">--</span>
+            </div>
+            <div class="text-sm text-dark/60"><i class="fa fa-star mr-1"></i>总体评分</div>
+          </div>
+          <div class="text-center">
+            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
+              <i class="fa fa-check-circle text-primary text-lg"></i>
+            </div>
+            <div class="text-3xl font-semibold text-primary mb-2" id="executionQuality">--%</div>
+            <div class="text-sm text-dark/60"><i class="fa fa-puzzle-piece mr-1"></i>匹配质量</div>
+          </div>
+          <div class="text-center">
+            <div class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-2">
+              <i class="fa fa-exchange text-accent text-lg"></i>
+            </div>
+            <div class="text-3xl font-semibold text-accent mb-2" id="dtwDistance">--</div>
+            <div class="text-sm text-dark/60"><i class="fa fa-link mr-1"></i>相似度</div>
+          </div>
+          <div class="text-center">
+            <div class="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center mx-auto mb-2">
+              <i class="fa fa-clock-o text-secondary text-lg"></i>
+            </div>
+            <div class="text-3xl font-semibold text-secondary mb-2" id="temporalCost">--</div>
+            <div class="text-sm text-dark/60"><i class="fa fa-align-center mr-1"></i>对齐精度</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+        <!-- Component Errors Chart -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border border-primary/10">
+          <h5 class="font-medium mb-4 flex items-center">
+            <i class="fa fa-bar-chart text-primary mr-2"></i> 分区误差分析
+          </h5>
+          <div class="h-64"><canvas id="componentErrorsChart"></canvas></div>
+        </div>
+
+        <!-- Temporal Errors Chart -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border border-accent/10">
+          <h5 class="font-medium mb-4 flex items-center">
+            <i class="fa fa-line-chart text-accent mr-2"></i> 时间序列误差曲线
+          </h5>
+          <div class="h-64"><canvas id="temporalErrorsChart"></canvas></div>
+        </div>
+
+        <!-- Component Errors Visualization Image -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border border-secondary/10">
+          <h5 class="font-medium mb-4 flex items-center">
+            <i class="fa fa-image text-secondary mr-2"></i> 关节错误可视化
+          </h5>
+          <div class="h-64 bg-light rounded-lg overflow-hidden relative flex items-center justify-center">
+            <div id="componentErrorsActiveLabel" class="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/80 border border-primary/20 text-xs text-primary hidden">
+              当前: 学习者 L1
+            </div>
+            <img id="componentErrorsImage" src="" alt="关节错误可视化" class="max-w-full max-h-full object-contain hidden">
+            <div id="componentErrorsImagePlaceholder" class="flex flex-col items-center justify-center text-dark/40">
+              <i class="fa fa-image text-4xl mb-2"></i>
+              <p class="text-sm">Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback Suggestions -->
+      <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border border-secondary/10">
+        <h5 class="font-medium mb-4 flex items-center">
+          <i class="fa fa-lightbulb-o text-secondary mr-2"></i> 改进建议
+        </h5>
+        <ul id="feedbackList" class="space-y-2 text-sm text-dark/70">
+          <!-- Populated dynamically -->
+        </ul>
+      </div>
+
+      <!-- Download Results -->
+      <div class="mt-6 flex justify-center space-x-4">
+        <button id="downloadJsonBtn" class="px-6 py-2.5 bg-primary/10 text-primary rounded-full hover:bg-primary/20 transition-all" onclick="downloadResults()">
+          <i class="fa fa-download mr-2"></i> 下载JSON结果
+        </button>
+        <button class="px-6 py-2.5 bg-accent/10 text-accent rounded-full hover:bg-accent/20 transition-all" onclick="resetAssessment()">
+          <i class="fa fa-refresh mr-2"></i> 重新分析
+        </button>
+      </div>
+    </section>
+
+    <!-- Overlay Video Section (显示所有学习者叠加视频) -->
+    <section id="overlayVideoSection" class="mb-16 hidden">
+      <div class="flex items-center mb-8">
+        <div class="w-10 h-1 bg-gradient-to-r from-magenta to-neon rounded-full mr-3"></div>
+        <h3 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-magenta to-neon">所有学习者叠加视频</h3>
+      </div>
+      <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8 relative overflow-hidden card-hover border border-magenta/10">
+        <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-magenta/5"></div>
+        <h4 class="text-lg font-semibold mb-4 flex items-center">
+          <i class="fa fa-film text-magenta mr-2"></i> 学习者动作叠加对比
+        </h4>
+        <div class="relative bg-dark/5 rounded-xl overflow-hidden" style="min-height: 500px;">
+          <video id="overlayVideo" class="w-full h-full rounded-lg" controls style="object-fit: contain; background-color: #000;">
+            <source src="/api/overlay_video/all_learners" type="video/mp4">
+            您的浏览器不支持视频播放。
+          </video>
+        </div>
+        <p class="text-sm text-dark/60 mt-4 flex items-center">
+          <i class="fa fa-info-circle text-primary mr-2"></i>
+          此视频展示了学习者的错误关节，便于分析各学习者与专家动作的差异。
+        </p>
+      </div>
+    </section>
+
+      <!-- Video Picker Modal -->
+    <div id="videoPickerModal" class="fixed inset-0 z-50 hidden">
+      <div id="videoPickerOverlay" class="absolute inset-0 bg-dark/60 backdrop-blur-sm"></div>
+      <div class="relative max-w-4xl mx-auto mt-16 bg-white rounded-2xl shadow-2xl p-6 md:p-8">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-primary/70">Video Library</p>
+            <h3 id="videoPickerTitle" class="text-2xl font-bold text-dark mt-1"></h3>
+          </div>
+          <button id="videoPickerClose" class="w-10 h-10 rounded-full bg-dark/5 text-dark/60 hover:bg-dark/10 flex items-center justify-center transition">
+            <i class="fa fa-times text-lg"></i>
+          </button>
+        </div>
+        <div id="videoPickerList" class="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+</main>
+
+  <!-- Footer -->
+  <footer class="bg-dark text-white/80 py-10 relative overflow-hidden">
+    <div class="absolute inset-0 grid-pattern opacity-10"></div>
+    <div class="container mx-auto px-4 relative z-10">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div>
+          <div class="flex items-center space-x-2 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+              <i class="fa fa-line-chart text-white text-sm"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">舞蹈动作评估系统</h3>
+          </div>
+          <p class="text-sm text-white/60">专业的舞蹈教学评估工具，提供高效、准确的动作质量分析与反馈服务。</p>
+        </div>
+        <div>
+          <h4 class="text-white font-medium mb-4"><i class="fa fa-link mr-2"></i>快速链接</h4>
+          <ul class="space-y-2 text-sm">
+            <li><a href="#upload" class="hover:text-primary transition-colors"><i class="fa fa-upload mr-2"></i>上传分析</a></li>
+            <li><a href="#" class="hover:text-primary transition-colors"><i class="fa fa-book mr-2"></i>使用教程</a></li>
+            <li><a href="#" class="hover:text-primary transition-colors"><i class="fa fa-question-circle mr-2"></i>常见问题</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="border-t border-white/10 mt-8 pt-6 text-center text-sm text-white/60">
+        <p><i class="fa fa-university mr-2"></i>陕西师范大学 | <i class="fa fa-copyright mr-1"></i>2025 All Rights Reserved | <i class="fa fa-code mr-1"></i>Powered by ST-GCN & OSPA</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Inline fallback manifest so the picker still works when the page is opened via file:// -->
+  <script id="embeddedVideoManifest" type="application/json">
+{
+  "baseDir": "source/demo_static",
+  "expert": [
+    {
+      "label": "专家示例视频（video2）",
+      "filename": "video2.mp4",
+      "path": "source/demo_static/expert/video2.mp4",
+      "thumbnail": "source/demo_static/expert/video2_thumb.jpg",
+      "description": "标准示范动作演示",
+      "skeleton_path": "source/demo_static/bone_expert/video2_bone.mp4"
+    }
+  ],
+  "learner": [
+    {
+      "label": "学习者示例（单人）",
+      "filename": "video16.mp4",
+      "path": "source/demo_static/learner/video16.mp4",
+      "thumbnail": "source/demo_static/learner/video16_thumb.jpg",
+      "num_learners": 1,
+      "description": "包含 1 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video16_bone.mp4"
+    },
+    {
+      "label": "学习者示例（三人）",
+      "filename": "video44.mp4",
+      "path": "source/demo_static/learner/video44.mp4",
+      "thumbnail": "source/demo_static/learner/video44_thumb.jpg",
+      "num_learners": 3,
+      "description": "包含 3 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video44_bone.mp4"
+    },
+    {
+      "label": "学习者示例（双人）",
+      "filename": "video48.mp4",
+      "path": "source/demo_static/learner/video48.mp4",
+      "thumbnail": "source/demo_static/learner/video48_thumb.jpg",
+      "num_learners": 2,
+      "description": "包含 2 名学习者的示例视频",
+      "skeleton_path": "source/demo_static/bone_learner/video48_bone.mp4"
+    }
+  ],
+  "overlay": [
+    {
+      "label": "video16 叠加示例",
+      "filename": "video16_aqa.mp4",
+      "source_video": "video16.mp4",
+      "path": "source/demo_static/overlay/video16_aqa.mp4"
+    },
+    {
+      "label": "video44 叠加示例",
+      "filename": "video44_aqa.mp4",
+      "source_video": "video44.mp4",
+      "path": "source/demo_static/overlay/video44_aqa.mp4"
+    },
+    {
+      "label": "video48 叠加示例",
+      "filename": "video48_aqa.mp4",
+      "source_video": "video48.mp4",
+      "path": "source/demo_static/overlay/video48_aqa.mp4"
+    }
+  ]
+}
+  </script>
+  <script src="demo_app.js"></script>
+</body>
+</html>
